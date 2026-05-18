@@ -1,0 +1,2326 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>QuantumViz 数据可视化编辑器</title>
+  <style>
+    :root {
+      --ink: #111827;
+      --muted: #6b7280;
+      --line: #d6dae3;
+      --panel: #ffffff;
+      --paper: #f6f2e8;
+      --blue: #2434d8;
+      --teal: #2b7787;
+      --rose: #df705c;
+      --gold: #d6b64b;
+      --mint: #92c8bd;
+      --violet: #69728e;
+      --shadow: 0 18px 50px rgba(15, 23, 42, 0.14);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      height: 100vh;
+      overflow: hidden;
+      color: var(--ink);
+      background: #eef1f5;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif;
+    }
+
+    button, input, textarea, select {
+      font: inherit;
+    }
+
+    button {
+      border: 0;
+      cursor: pointer;
+    }
+
+    .app-shell {
+      display: grid;
+      grid-template-columns: 340px minmax(520px, 1fr) 304px;
+      height: 100vh;
+      min-width: 1120px;
+    }
+
+    .sidebar,
+    .inspector {
+      display: flex;
+      min-height: 0;
+      flex-direction: column;
+      background: #fff;
+      border-color: #e3e7ef;
+      z-index: 20;
+    }
+
+    .sidebar { border-right: 1px solid #e3e7ef; }
+    .inspector { border-left: 1px solid #e3e7ef; }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 18px 20px;
+      border-bottom: 1px solid #edf0f5;
+    }
+
+    .brand-mark {
+      display: grid;
+      width: 34px;
+      height: 34px;
+      place-items: center;
+      border-radius: 8px;
+      color: #fff;
+      background: #172554;
+      font-weight: 900;
+    }
+
+    .brand-title {
+      margin: 0;
+      font-size: 17px;
+      line-height: 1.1;
+      font-weight: 850;
+    }
+
+    .brand-subtitle {
+      margin-top: 3px;
+      color: #8a94a7;
+      font-size: 12px;
+    }
+
+    .panel-scroll {
+      min-height: 0;
+      overflow: auto;
+      padding: 18px;
+    }
+
+    .field {
+      margin-bottom: 18px;
+    }
+
+    .field label {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+      color: #334155;
+      font-size: 13px;
+      font-weight: 750;
+    }
+
+    .icon {
+      width: 17px;
+      height: 17px;
+      flex: none;
+    }
+
+    .control,
+    .text-input,
+    .select-input {
+      width: 100%;
+      border: 1px solid #dbe1ea;
+      border-radius: 8px;
+      outline: 0;
+      color: #1f2937;
+      background: #f8fafc;
+      transition: border-color 150ms ease, background 150ms ease, box-shadow 150ms ease;
+    }
+
+    .text-input,
+    .select-input {
+      height: 40px;
+      padding: 0 12px;
+      font-size: 13px;
+    }
+
+    .control {
+      min-height: 210px;
+      padding: 12px;
+      resize: vertical;
+      line-height: 1.65;
+      font-size: 13px;
+    }
+
+    .control:focus,
+    .text-input:focus,
+    .select-input:focus {
+      border-color: #2748d8;
+      background: #fff;
+      box-shadow: 0 0 0 3px rgba(39, 72, 216, 0.12);
+    }
+
+    .hint {
+      margin-top: 7px;
+      color: #8a94a7;
+      font-size: 12px;
+      line-height: 1.5;
+    }
+
+    .template-list {
+      display: grid;
+      gap: 8px;
+    }
+
+    .template-button {
+      display: grid;
+      grid-template-columns: 36px 1fr;
+      gap: 10px;
+      align-items: center;
+      min-height: 58px;
+      padding: 10px;
+      border: 1px solid #dbe1ea;
+      border-radius: 8px;
+      color: #334155;
+      background: #fff;
+      text-align: left;
+      transition: transform 140ms ease, border-color 140ms ease, background 140ms ease;
+    }
+
+    .template-button:hover {
+      transform: translateY(-1px);
+      border-color: #9ba8c2;
+      background: #f8fafc;
+    }
+
+    .template-button.active {
+      border-color: #2537d9;
+      background: #eef2ff;
+      color: #172554;
+    }
+
+    .template-symbol {
+      display: grid;
+      width: 34px;
+      height: 34px;
+      place-items: center;
+      border-radius: 8px;
+      color: #fff;
+      background: #111827;
+      font-size: 11px;
+      font-weight: 900;
+    }
+
+    .template-button.active .template-symbol {
+      background: #2434d8;
+    }
+
+    .template-name {
+      font-size: 13px;
+      font-weight: 820;
+    }
+
+    .template-desc {
+      margin-top: 2px;
+      color: #7b8495;
+      font-size: 11px;
+      line-height: 1.35;
+    }
+
+    .primary-button,
+    .secondary-button,
+    .ghost-button,
+    .danger-button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 40px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 820;
+      transition: transform 140ms ease, background 140ms ease, opacity 140ms ease;
+    }
+
+    .primary-button {
+      width: 100%;
+      padding: 0 14px;
+      color: #fff;
+      background: #172554;
+    }
+
+    .primary-button:hover,
+    .secondary-button:hover,
+    .ghost-button:hover {
+      transform: translateY(-1px);
+    }
+
+    .primary-button:disabled {
+      cursor: wait;
+      opacity: 0.65;
+      transform: none;
+    }
+
+    .secondary-button {
+      padding: 0 14px;
+      color: #fff;
+      background: #2434d8;
+    }
+
+    .ghost-button {
+      padding: 0 12px;
+      border: 1px solid #dbe1ea;
+      color: #334155;
+      background: #fff;
+    }
+
+    .danger-button {
+      width: 32px;
+      height: 32px;
+      min-height: 32px;
+      color: #9ca3af;
+      background: transparent;
+    }
+
+    .danger-button:hover {
+      color: #dc2626;
+      background: #fee2e2;
+    }
+
+    .status-box {
+      display: none;
+      margin: 12px 0 0;
+      padding: 10px 12px;
+      border-radius: 8px;
+      font-size: 12px;
+      line-height: 1.55;
+    }
+
+    .status-box.show { display: block; }
+    .status-box.error { color: #991b1b; background: #fee2e2; }
+    .status-box.info { color: #1e3a8a; background: #e0e7ff; }
+
+    .workspace {
+      display: flex;
+      min-width: 0;
+      min-height: 0;
+      flex-direction: column;
+      background:
+        linear-gradient(135deg, rgba(255,255,255,0.62), rgba(255,255,255,0)),
+        #e9edf4;
+    }
+
+    .topbar {
+      display: flex;
+      height: 58px;
+      flex: none;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 18px;
+      border-bottom: 1px solid #dfe4ee;
+      background: rgba(255,255,255,0.88);
+      backdrop-filter: blur(14px);
+    }
+
+    .topbar-title {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      color: #334155;
+      font-size: 13px;
+      font-weight: 800;
+    }
+
+    .step-pill {
+      display: inline-flex;
+      align-items: center;
+      min-height: 28px;
+      padding: 0 10px;
+      border-radius: 8px;
+      color: #1e3a8a;
+      background: #e0e7ff;
+      font-size: 12px;
+      font-weight: 820;
+    }
+
+    .stage-wrap {
+      position: relative;
+      min-height: 0;
+      flex: 1;
+      overflow: auto;
+      padding: 28px 32px 48px;
+      background:
+        linear-gradient(90deg, rgba(100,116,139,0.12) 1px, transparent 1px),
+        linear-gradient(0deg, rgba(100,116,139,0.12) 1px, transparent 1px),
+        #e8edf5;
+      background-size: 28px 28px;
+    }
+
+    .empty-state {
+      display: grid;
+      height: calc(100vh - 150px);
+      place-items: center;
+      color: #64748b;
+      text-align: center;
+    }
+
+    .empty-state h2 {
+      margin: 0 0 8px;
+      color: #0f172a;
+      font-size: 28px;
+      font-weight: 880;
+    }
+
+    .empty-state p {
+      max-width: 420px;
+      margin: 0;
+      line-height: 1.7;
+      font-size: 14px;
+    }
+
+    .review-card {
+      width: min(820px, 100%);
+      margin: 0 auto;
+      padding: 26px;
+      border: 1px solid #dfe4ee;
+      border-radius: 8px;
+      background: #fff;
+      box-shadow: var(--shadow);
+    }
+
+    .review-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 20px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid #edf0f5;
+    }
+
+    .review-header h2 {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 870;
+    }
+
+    .review-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+
+    .review-item {
+      position: relative;
+      margin-top: 12px;
+      padding: 14px;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      background: #f8fafc;
+    }
+
+    .review-item .danger-button {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+    }
+
+    .review-item textarea {
+      min-height: 72px;
+      resize: vertical;
+    }
+
+    .mini-label {
+      display: block;
+      margin: 10px 0 6px;
+      color: #64748b;
+      font-size: 11px;
+      font-weight: 800;
+    }
+
+    .canvas-shell {
+      display: block;
+      width: max-content;
+      min-width: 100%;
+      padding: 28px 80px 80px;
+    }
+
+    .canvas {
+      position: relative;
+      width: 1180px;
+      min-height: 1200px;
+      overflow: visible;
+      border: 0;
+      box-shadow: none;
+      transform-origin: top center;
+    }
+
+    .canvas-background {
+      position: absolute;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    .canvas-element {
+      position: absolute;
+      z-index: 2;
+      user-select: none;
+      cursor: move;
+      outline: 0 solid transparent;
+      outline-offset: 4px;
+      border-radius: var(--shape-radius, 0);
+    }
+
+    .canvas-element.selected {
+      outline-width: 3px;
+      outline-color: #38bdf8;
+    }
+
+    .chart-title {
+      font-weight: 900;
+      line-height: 1.12;
+      letter-spacing: 0;
+      white-space: normal;
+      word-break: break-word;
+    }
+
+    .pretext-lines {
+      display: block;
+      width: 100%;
+    }
+
+    .pretext-line {
+      display: block;
+      white-space: pre;
+    }
+
+    .atlantic-paper {
+      background: transparent;
+    }
+
+    .atlantic-card {
+      display: flex;
+      flex-direction: column;
+      border-radius: var(--shape-radius, 8px);
+      padding: 20px;
+      box-shadow: 0 10px 26px rgba(27, 34, 86, 0.12);
+    }
+
+    .atlantic-card.solid {
+      color: #fff;
+      background: var(--card-color);
+    }
+
+    .atlantic-card.outline {
+      border: 2px solid var(--card-color);
+      color: #172554;
+      background: rgba(255,255,255,0.78);
+    }
+
+    .atlantic-card .meta-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+
+    .atlantic-card .year {
+      font-size: 42px;
+      line-height: 0.95;
+      font-family: Georgia, "Times New Roman", serif;
+      font-weight: 400;
+    }
+
+    .atlantic-card .badge {
+      display: grid;
+      width: 40px;
+      height: 40px;
+      place-items: center;
+      border: 2px solid currentColor;
+      border-radius: 50%;
+      font-size: 12px;
+      font-weight: 900;
+    }
+
+    .atlantic-card .badge:empty {
+      display: none;
+    }
+
+    .atlantic-card .rule {
+      width: 62px;
+      height: 3px;
+      margin-bottom: 13px;
+      background: currentColor;
+      opacity: 0.65;
+    }
+
+    .atlantic-card .title {
+      margin-bottom: 8px;
+      font-size: 19px;
+      line-height: 1.18;
+      font-weight: 900;
+    }
+
+    .atlantic-card .desc {
+      color: inherit;
+      font-size: 13px;
+      line-height: 1.6;
+      opacity: 0.88;
+    }
+
+    .chronicle-paper {
+      background: transparent;
+    }
+
+    .chronicle-block {
+      padding: 4px 0;
+      color: #111827;
+    }
+
+    .chronicle-block.left {
+      text-align: right;
+    }
+
+    .chronicle-block.right {
+      text-align: left;
+    }
+
+    .chronicle-block .chapter {
+      margin-bottom: 6px;
+      color: var(--card-color);
+      font-size: 12px;
+      font-weight: 900;
+      text-transform: uppercase;
+    }
+
+    .chronicle-block .title {
+      margin-bottom: 8px;
+      font-size: 23px;
+      line-height: 1.08;
+      font-weight: 950;
+      text-transform: uppercase;
+    }
+
+    .chronicle-block .desc {
+      font-size: 12px;
+      line-height: 1.6;
+      font-weight: 650;
+      letter-spacing: 0;
+      text-transform: uppercase;
+    }
+
+    .chronicle-thumb {
+      position: absolute;
+      z-index: -1;
+      width: 120px;
+      height: 58px;
+      border: 1px solid rgba(17,24,39,0.18);
+      background:
+        linear-gradient(135deg, rgba(36,52,216,0.24), transparent 55%),
+        repeating-linear-gradient(0deg, rgba(17,24,39,0.18) 0 1px, transparent 1px 8px),
+        rgba(255,255,255,0.38);
+      opacity: 0.7;
+    }
+
+    .chronicle-block.left .chronicle-thumb {
+      right: -34px;
+      bottom: -20px;
+    }
+
+    .chronicle-block.right .chronicle-thumb {
+      left: -34px;
+      bottom: -20px;
+    }
+
+    .layers-paper {
+      color: #e5e7eb;
+      background: transparent;
+    }
+
+    .layer-callout {
+      min-height: 88px;
+      padding: 12px 14px;
+      border-top: 1px solid rgba(255,255,255,0.82);
+      border-radius: var(--shape-radius, 0);
+      color: #f8fafc;
+    }
+
+    .layer-callout .kicker {
+      margin-bottom: 5px;
+      color: #cbd5e1;
+      font-size: 12px;
+      font-weight: 800;
+    }
+
+    .layer-callout .title {
+      margin-bottom: 5px;
+      font-size: 18px;
+      line-height: 1.15;
+      font-weight: 900;
+    }
+
+    .layer-callout .desc {
+      color: #cbd5e1;
+      font-size: 12px;
+      line-height: 1.55;
+    }
+
+    .research-paper {
+      background: transparent;
+    }
+
+    .research-node {
+      display: grid;
+      grid-template-columns: 22px 1fr;
+      gap: 8px;
+      align-items: start;
+      color: #1f2937;
+    }
+
+    .research-dot {
+      width: var(--dot-size);
+      height: var(--dot-size);
+      margin-top: 4px;
+      border: 1px solid rgba(17,24,39,0.4);
+      border-radius: 50%;
+      background: var(--card-color);
+      box-shadow: 0 0 0 4px rgba(255,255,255,0.55);
+    }
+
+    .research-node .title {
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 15px;
+      font-style: italic;
+      font-weight: 700;
+      line-height: 1.2;
+    }
+
+    .research-node .meta {
+      margin-top: 3px;
+      color: #617071;
+      font-size: 10px;
+      line-height: 1.3;
+    }
+
+    .radial-paper {
+      background: transparent;
+    }
+
+    .radial-label {
+      color: #243044;
+      font-size: 11px;
+      line-height: 1.25;
+    }
+
+    .radial-label .subtitle {
+      color: #6b7280;
+      font-size: 10px;
+      font-weight: 800;
+    }
+
+    .radial-label .title {
+      margin-top: 2px;
+      font-size: 12px;
+      font-weight: 900;
+    }
+
+    .radial-label .desc {
+      margin-top: 2px;
+      color: #64748b;
+    }
+
+    .resize-handle {
+      position: absolute;
+      z-index: 30;
+      width: 12px;
+      height: 12px;
+      border: 2px solid #38bdf8;
+      border-radius: 50%;
+      background: #fff;
+      box-shadow: 0 1px 4px rgba(15, 23, 42, 0.24);
+    }
+
+    .resize-handle[data-resize="n"] { top: -10px; left: 50%; transform: translateX(-50%); cursor: ns-resize; }
+    .resize-handle[data-resize="s"] { bottom: -10px; left: 50%; transform: translateX(-50%); cursor: ns-resize; }
+    .resize-handle[data-resize="e"] { right: -10px; top: 50%; transform: translateY(-50%); cursor: ew-resize; }
+    .resize-handle[data-resize="w"] { left: -10px; top: 50%; transform: translateY(-50%); cursor: ew-resize; }
+    .resize-handle[data-resize="ne"] { right: -10px; top: -10px; cursor: nesw-resize; }
+    .resize-handle[data-resize="nw"] { left: -10px; top: -10px; cursor: nwse-resize; }
+    .resize-handle[data-resize="se"] { right: -10px; bottom: -10px; cursor: nwse-resize; }
+    .resize-handle[data-resize="sw"] { left: -10px; bottom: -10px; cursor: nesw-resize; }
+
+    .inspector-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 18px 18px 14px;
+      border-bottom: 1px solid #edf0f5;
+      color: #334155;
+      font-size: 13px;
+      font-weight: 850;
+    }
+
+    .inspector-body {
+      min-height: 0;
+      overflow: auto;
+      padding: 18px;
+    }
+
+    .empty-inspector {
+      display: grid;
+      min-height: 260px;
+      place-items: center;
+      color: #94a3b8;
+      text-align: center;
+      font-size: 13px;
+      line-height: 1.6;
+    }
+
+    .swatches {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .swatch {
+      width: 30px;
+      height: 30px;
+      border: 1px solid rgba(17,24,39,0.16);
+      border-radius: 50%;
+      background: var(--swatch);
+    }
+
+    .swatch.active {
+      outline: 2px solid var(--swatch);
+      outline-offset: 3px;
+    }
+
+    .row-actions {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      justify-content: flex-end;
+      margin-top: 18px;
+      padding-top: 16px;
+      border-top: 1px solid #edf0f5;
+    }
+
+    .spinning {
+      animation: spin 1s linear infinite;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-mark">Q</div>
+        <div>
+          <h1 class="brand-title">QuantumViz</h1>
+          <div class="brand-subtitle">结构化图表生成器</div>
+        </div>
+      </div>
+      <div id="left-panel" class="panel-scroll"></div>
+    </aside>
+
+    <main class="workspace">
+      <div id="topbar" class="topbar"></div>
+      <div id="stage" class="stage-wrap"></div>
+    </main>
+
+    <aside class="inspector">
+      <div class="inspector-title">
+        <span id="palette-icon"></span>
+        样式检查器
+      </div>
+      <div id="inspector-body" class="inspector-body"></div>
+    </aside>
+  </div>
+
+  <script>
+    const MODEL_OPTIONS = [
+      "gemini-2.5-flash",
+      "gemini-2.5-flash-lite",
+      "gemini-2.0-flash",
+      "gemini-3-flash-preview"
+    ];
+
+    const COLORS = ["#2434d8", "#172554", "#0f766e", "#2b7787", "#df705c", "#d6b64b", "#69728e", "#111827"];
+
+    const TEMPLATES = [
+      { id: "atlantic", code: "TL", name: "交错蓝线史", desc: "卡片式时间线与折线连接" },
+      { id: "chronicle", code: "YR", name: "中轴历史长卷", desc: "蓝色中轴、巨型年份、档案质感" },
+      { id: "layers", code: "LY", name: "科学分层注释", desc: "黑底分解图与引线标注" },
+      { id: "research", code: "AX", name: "研究时间轴", desc: "学术海报坐标、节点与时代带" },
+      { id: "radial", code: "RD", name: "环形指标图", desc: "同心圆、径向标签与图例" }
+    ];
+
+    const SAMPLE_TEXT = "1980年，大西洋建设集团由 Jerry 和 Nathaniel 兄弟创立。1985年，公司获得政府营业许可，开始建立行业人脉。1990年，集团承接中型超市和住宅项目。1995年，公司凭借创新设计理念获得更多合同，团队扩大到12人。2000年，兄弟俩与同行建立强大合作关系。2008年，公司进行国际扩张，承接购物中心项目。2010年，引入先进科技，占据行业领先地位。2020年，公司增加慈善投入，回馈社会。";
+
+    const RESPONSE_SCHEMA = {
+      type: "object",
+      properties: {
+        title: { type: "string", description: "仅使用原文中已有的标题或第一段原文，不得改写" },
+        summary: { type: "string", description: "可为空；如填写，必须是原文连续片段，不得总结改写" },
+        items: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: {
+              subtitle: { type: "string", description: "只填原文中已有的时间点、编号或小标题；没有则为空" },
+              title: { type: "string", description: "原文连续片段，不能删字、加字、换词或总结" },
+              description: { type: "string", description: "可为空；如填写，必须是原文连续片段，不能改写" },
+              category: { type: "string", description: "可为空；不得使用原文没有出现的分类词" },
+              value: { type: "integer", description: "节点重要性或强度，1到100" }
+            },
+            required: ["subtitle", "title", "description"]
+          }
+        }
+      },
+      required: ["title", "items"]
+    };
+
+    const state = {
+      apiKey: "",
+      modelName: MODEL_OPTIONS[0],
+      inputText: SAMPLE_TEXT,
+      workflowStep: "input",
+      selectedTemplate: "atlantic",
+      extractedData: null,
+      elements: [],
+      selectedElementId: null,
+      isProcessing: false,
+      message: "",
+      messageType: "info",
+      dragging: null,
+      resizing: null
+    };
+    window.state = state;
+
+    const el = {
+      left: document.getElementById("left-panel"),
+      topbar: document.getElementById("topbar"),
+      stage: document.getElementById("stage"),
+      inspector: document.getElementById("inspector-body"),
+      paletteIcon: document.getElementById("palette-icon")
+    };
+
+    function icon(name, cls = "icon") {
+      const common = `class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"`;
+      const paths = {
+        key: `<path d="m15 7 2 2 3-3-2-2"/><path d="M14 8 9.5 12.5"/><circle cx="7" cy="15" r="4"/><path d="M7 15h.01"/>`,
+        text: `<path d="M4 7V4h16v3"/><path d="M9 20h6"/><path d="M12 4v16"/>`,
+        layout: `<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M9 21V9"/>`,
+        wand: `<path d="M15 4V2"/><path d="M15 16v-2"/><path d="M8 9H6"/><path d="M20 9h-2"/><path d="m17.8 6.2 1.4-1.4"/><path d="m10.8 13.2-1.4 1.4"/><path d="m10.8 4.8-1.4-1.4"/><path d="M5 21 21 5"/><path d="m19 7-2-2"/>`,
+        refresh: `<path d="M21 12a9 9 0 0 1-15.4 6.4"/><path d="M3 12A9 9 0 0 1 18.4 5.6"/><path d="M3 19v-5h5"/><path d="M21 5v5h-5"/>`,
+        download: `<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/>`,
+        plus: `<path d="M12 5v14"/><path d="M5 12h14"/>`,
+        trash: `<path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v5"/><path d="M14 11v5"/>`,
+        arrow: `<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>`,
+        edit: `<path d="M4 20h4l10-10a2.8 2.8 0 0 0-4-4L4 16v4z"/><path d="m13.5 6.5 4 4"/>`,
+        palette: `<path d="M12 22a10 10 0 1 1 10-10 3 3 0 0 1-3 3h-2a2 2 0 0 0-2 2c0 .6.2 1 .6 1.4.4.4.6.9.6 1.4 0 1.2-1 2.2-2.2 2.2H12z"/><circle cx="7.5" cy="10.5" r=".8"/><circle cx="10.5" cy="7.5" r=".8"/><circle cx="14.5" cy="7.5" r=".8"/><circle cx="16.5" cy="11.5" r=".8"/>`
+      };
+      return `<svg ${common}>${paths[name] || ""}</svg>`;
+    }
+
+    function escapeHtml(value) {
+      return String(value ?? "")
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#039;");
+    }
+
+    function escapeAttr(value) {
+      return escapeHtml(value).replaceAll("\n", "&#10;");
+    }
+
+    function clampText(value, length) {
+      const text = String(value || "").trim();
+      return text.length > length ? `${text.slice(0, length - 1)}…` : text;
+    }
+
+    function getTemplate() {
+      return TEMPLATES.find(t => t.id === state.selectedTemplate) || TEMPLATES[0];
+    }
+
+    function normalizeModelName(model) {
+      return (model || MODEL_OPTIONS[0]).trim().replace(/^models\//, "") || MODEL_OPTIONS[0];
+    }
+
+    function setMessage(text, type = "info") {
+      state.message = text || "";
+      state.messageType = type;
+      renderLeftPanel();
+    }
+
+    function renderLeftPanel() {
+      const options = MODEL_OPTIONS.map(model => `
+        <option value="${escapeAttr(model)}" ${state.modelName === model ? "selected" : ""}>${escapeHtml(model)}</option>
+      `).join("");
+
+      const templateButtons = TEMPLATES.map(template => `
+        <button class="template-button ${state.selectedTemplate === template.id ? "active" : ""}" onclick="changeTemplate('${template.id}')">
+          <span class="template-symbol">${template.code}</span>
+          <span>
+            <span class="template-name">${escapeHtml(template.name)}</span>
+            <span class="template-desc">${escapeHtml(template.desc)}</span>
+          </span>
+        </button>
+      `).join("");
+
+      el.left.innerHTML = `
+        <div class="field">
+          <label>${icon("key")} Gemini API Key</label>
+          <input class="text-input" type="password" value="${escapeAttr(state.apiKey)}" placeholder="AIza..." oninput="state.apiKey=this.value">
+          <div class="hint">Key 只在当前浏览器请求 Gemini API，不会写入文件。</div>
+        </div>
+
+        <div class="field">
+          <label>${icon("refresh")} Gemini 模型</label>
+          <select class="select-input" onchange="state.modelName=this.value">
+            ${options}
+          </select>
+          <input class="text-input" style="margin-top:8px" value="${escapeAttr(state.modelName)}" oninput="state.modelName=this.value" placeholder="自定义模型名">
+        </div>
+
+        <div class="field">
+          <label>${icon("text")} 文本与数据源</label>
+          <textarea class="control" oninput="state.inputText=this.value">${escapeHtml(state.inputText)}</textarea>
+        </div>
+
+        <div class="field">
+          <label>${icon("layout")} 视觉模板</label>
+          <div class="template-list">${templateButtons}</div>
+        </div>
+
+        <button class="primary-button" onclick="processTextWithAI()" ${state.isProcessing ? "disabled" : ""}>
+          ${state.isProcessing ? icon("refresh", "icon spinning") + "提炼中" : icon("wand") + "提炼并生成"}
+        </button>
+        <div class="status-box ${state.message ? "show" : ""} ${state.messageType}">
+          ${escapeHtml(state.message)}
+        </div>
+      `;
+    }
+
+    function renderTopbar() {
+      const stepText = state.workflowStep === "review" ? "结构校对" : state.workflowStep === "canvas" ? getTemplate().name : "文本输入";
+      const exportButton = state.workflowStep === "canvas" ? `
+        <button class="ghost-button" onclick="exportPng()">${icon("download")}导出 PNG</button>
+        <button class="ghost-button" onclick="exportSvg()">${icon("download")}导出 SVG</button>
+        <button class="ghost-button" onclick="exportPdf()">${icon("download")}导出 PDF</button>
+      ` : "";
+      const backButton = state.workflowStep === "canvas" ? `
+        <button class="ghost-button" onclick="goReview()">${icon("edit")}返回校对</button>
+      ` : "";
+
+      el.topbar.innerHTML = `
+        <div class="topbar-title">
+          <span class="step-pill">${escapeHtml(stepText)}</span>
+          <span>${state.extractedData ? escapeHtml(state.extractedData.title || "未命名图表") : "QuantumViz 画布"}</span>
+        </div>
+        <div style="display:flex;gap:10px;align-items:center">${backButton}${exportButton}</div>
+      `;
+    }
+
+    function renderStage() {
+      if (state.workflowStep === "review" && state.extractedData) {
+        renderReviewStage();
+        return;
+      }
+
+      if (state.workflowStep === "canvas") {
+        renderCanvasStage();
+        return;
+      }
+
+      el.stage.innerHTML = `
+        <div class="empty-state">
+          <div>
+            <h2>从一段文字开始</h2>
+            <p>输入说明、历史、流程或指标文本，提炼后选择模板生成可编辑的数据可视化画布。</p>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderReviewStage() {
+      const data = state.extractedData;
+      const items = (data.items || []).map((item, index) => `
+        <div class="review-item">
+          <button class="danger-button" title="删除节点" onclick="removeReviewItem(${index})">${icon("trash")}</button>
+          <div class="review-grid" style="padding-right:34px">
+            <div>
+              <label class="mini-label">时间 / 步骤</label>
+              <input class="text-input" value="${escapeAttr(item.subtitle)}" oninput="updateReviewItem(${index}, 'subtitle', this.value)">
+            </div>
+            <div>
+              <label class="mini-label">节点标题</label>
+              <input class="text-input" value="${escapeAttr(item.title)}" oninput="updateReviewItem(${index}, 'title', this.value)">
+            </div>
+          </div>
+          <label class="mini-label">说明文字</label>
+          <textarea class="control" style="min-height:82px" oninput="updateReviewItem(${index}, 'description', this.value)">${escapeHtml(item.description)}</textarea>
+          <div class="review-grid">
+            <div>
+              <label class="mini-label">类别</label>
+              <input class="text-input" value="${escapeAttr(item.category || "")}" oninput="updateReviewItem(${index}, 'category', this.value)">
+            </div>
+            <div>
+              <label class="mini-label">强度</label>
+              <input class="text-input" type="number" min="1" max="100" value="${Number(item.value || 50)}" oninput="updateReviewItem(${index}, 'value', this.value)">
+            </div>
+          </div>
+        </div>
+      `).join("");
+
+      el.stage.innerHTML = `
+        <div class="review-card">
+          <div class="review-header">
+            <h2>结构数据</h2>
+            <button class="secondary-button" onclick="proceedToCanvas()">生成视图${icon("arrow")}</button>
+          </div>
+          <label class="mini-label">图表标题</label>
+          <input class="text-input" value="${escapeAttr(data.title || "")}" oninput="updateReviewData('title', this.value)">
+          <label class="mini-label">摘要</label>
+          <textarea class="control" style="min-height:84px" oninput="updateReviewData('summary', this.value)">${escapeHtml(data.summary || "")}</textarea>
+          <div style="margin-top:18px">${items}</div>
+          <button class="ghost-button" style="margin-top:14px" onclick="addReviewItem()">${icon("plus")}添加节点</button>
+          <div class="row-actions">
+            <button class="secondary-button" onclick="proceedToCanvas()">生成视图${icon("arrow")}</button>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderCanvasStage() {
+      const bounds = getCanvasBounds();
+      const templateClass = `${state.selectedTemplate}-paper`;
+      el.stage.innerHTML = `
+        <div class="canvas-shell">
+          <div id="canvas" class="canvas ${templateClass}" style="width:${bounds.width}px;min-height:${bounds.height}px">
+            <div class="canvas-background">${renderBackground(bounds.height, bounds.width)}</div>
+            ${state.elements.map(renderElement).join("")}
+          </div>
+        </div>
+      `;
+
+      const canvas = document.getElementById("canvas");
+      canvas.addEventListener("pointerdown", onCanvasPointerDown);
+    }
+
+    function renderInspector() {
+      const selected = state.elements.find(item => item.id === state.selectedElementId);
+
+      if (!selected || state.workflowStep !== "canvas") {
+        el.inspector.innerHTML = `
+          <div class="empty-inspector">
+            <div>
+              ${icon("palette", "icon")}
+              <div style="margin-top:10px">选择画布元素后调整文字与颜色。</div>
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      const swatches = COLORS.map(color => `
+        <button class="swatch ${selected.color === color ? "active" : ""}" title="${color}" style="--swatch:${color}" onclick="updateSelectedElement('color', '${color}')"></button>
+      `).join("");
+
+      const subtitleField = selected.subtitle !== undefined ? `
+        <label class="mini-label">时间 / 标签</label>
+        <input class="text-input" value="${escapeAttr(selected.subtitle)}" oninput="updateSelectedElement('subtitle', this.value)">
+      ` : "";
+
+      const titleField = selected.title !== undefined ? `
+        <label class="mini-label">标题</label>
+        <input class="text-input" value="${escapeAttr(selected.title)}" oninput="updateSelectedElement('title', this.value)">
+      ` : `
+        <label class="mini-label">标题</label>
+        <textarea class="control" style="min-height:80px" oninput="updateSelectedElement('text', this.value)">${escapeHtml(selected.text || "")}</textarea>
+      `;
+
+      const descField = selected.description !== undefined ? `
+        <label class="mini-label">说明</label>
+        <textarea class="control" style="min-height:110px" oninput="updateSelectedElement('description', this.value)">${escapeHtml(selected.description || "")}</textarea>
+      ` : "";
+
+      const geometryFields = `
+        <div class="review-grid">
+          <div>
+            <label class="mini-label">宽度</label>
+            <input class="text-input" type="number" min="80" value="${Math.round(selected.width || 160)}" oninput="updateSelectedElement('width', Number(this.value))">
+          </div>
+          <div>
+            <label class="mini-label">高度</label>
+            <input class="text-input" type="number" min="40" value="${Math.round(selected.height || 80)}" oninput="updateSelectedElement('height', Number(this.value))">
+          </div>
+        </div>
+        <label class="mini-label">圆角 / 形状</label>
+        <input class="text-input" type="number" min="0" max="80" value="${Number(selected.shapeRadius ?? getDefaultShapeRadius(selected))}" oninput="updateSelectedElement('shapeRadius', Number(this.value))">
+      `;
+
+      const sizeField = selected.type === "title" ? `
+        <label class="mini-label">字号</label>
+        <input class="text-input" type="number" min="18" max="80" value="${selected.fontSize || 44}" oninput="updateSelectedElement('fontSize', Number(this.value))">
+      ` : "";
+
+      el.inspector.innerHTML = `
+        ${subtitleField}
+        ${titleField}
+        ${descField}
+        ${geometryFields}
+        ${sizeField}
+        <label class="mini-label">强调色</label>
+        <div class="swatches">${swatches}</div>
+      `;
+    }
+
+    function renderApp() {
+      el.paletteIcon.innerHTML = icon("palette");
+      renderLeftPanel();
+      renderTopbar();
+      renderStage();
+      renderInspector();
+    }
+
+    function changeTemplate(id) {
+      state.selectedTemplate = id;
+      if (state.workflowStep === "canvas" && state.extractedData) {
+        generateLayout(state.extractedData, id);
+      }
+      renderApp();
+    }
+
+    async function processTextWithAI() {
+      if (!state.inputText.trim()) {
+        setMessage("请先输入需要分析的文本。", "error");
+        return;
+      }
+
+      state.isProcessing = true;
+      state.selectedElementId = null;
+      setMessage("", "info");
+      renderApp();
+
+      try {
+        const aiData = state.apiKey.trim()
+          ? await callGemini()
+          : extractLocalData(state.inputText);
+
+        const normalized = normalizeData(aiData);
+        state.extractedData = dataPreservesSource(normalized, state.inputText)
+          ? normalized
+          : normalizeData(extractLocalData(state.inputText));
+        state.workflowStep = "review";
+        state.message = state.apiKey.trim() ? "Gemini 已返回结构化数据。" : "未填写 API Key，已使用本地解析生成结构。";
+        state.messageType = "info";
+      } catch (error) {
+        console.error(error);
+        state.message = error.message || "解析失败，请检查 API Key、模型名或网络连接。";
+        state.messageType = "error";
+      } finally {
+        state.isProcessing = false;
+        renderApp();
+      }
+    }
+
+    async function callGemini() {
+      const model = normalizeModelName(state.modelName);
+      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
+      const systemPrompt = [
+        "你只负责把用户原文重新分层级、分组，不允许改写任何文字信息。",
+        "严格保留原文：不得总结、不得润色、不得替换词语、不得删减、不得新增原文中没有的文字。",
+        "每个 item 的 title 和 description 都必须来自用户输入中的连续原文片段；如果没有合适的 description 就留空字符串。",
+        "subtitle 只能填写原文中已经出现的时间点、编号、小标题；没有就留空字符串。",
+        "category 只能填写原文中已经出现的分组词；没有就留空字符串。不要创造分类词。",
+        "必须覆盖用户提供的全部文本，不要因为图表排版而丢弃后半段内容。",
+        "输出必须是合法 JSON，不要 markdown，不要解释。"
+      ].join("\n");
+
+      const buildBody = (withSchema) => ({
+        systemInstruction: { parts: [{ text: systemPrompt }] },
+        contents: [{
+          role: "user",
+          parts: [{ text: state.inputText.trim() }]
+        }],
+        generationConfig: withSchema ? {
+            temperature: 0,
+          responseMimeType: "application/json",
+          responseJsonSchema: RESPONSE_SCHEMA
+        } : {
+            temperature: 0,
+          responseMimeType: "application/json"
+        }
+      });
+
+      const sendRequest = (withSchema) => fetch(endpoint, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-goog-api-key": state.apiKey.trim()
+        },
+        body: JSON.stringify(buildBody(withSchema))
+      });
+
+      let response = await sendRequest(true);
+      if (!response.ok) {
+        const firstDetail = await response.clone().json().catch(() => null);
+        const firstMessage = firstDetail?.error?.message || response.statusText;
+        if (response.status === 400 && /schema|responseJsonSchema|unknown/i.test(firstMessage)) {
+          response = await sendRequest(false);
+        }
+      }
+
+      if (!response.ok) {
+        const detail = await response.json().catch(() => null);
+        const apiMessage = detail?.error?.message || response.statusText;
+        if (response.status === 404) {
+          throw new Error(`Gemini 模型不可用：${model}。可以切换为 gemini-2.5-flash 或 gemini-2.0-flash。`);
+        }
+        if (response.status === 400 || response.status === 403) {
+          throw new Error(`Gemini 请求被拒绝：${apiMessage}`);
+        }
+        throw new Error(`Gemini 请求失败：${apiMessage}`);
+      }
+
+      const payload = await response.json();
+      const resultText = (payload.candidates?.[0]?.content?.parts || [])
+        .map(part => part.text || "")
+        .join("")
+        .trim();
+
+      if (!resultText) {
+        throw new Error("Gemini 没有返回可解析的文本。");
+      }
+
+      return JSON.parse(cleanJson(resultText));
+    }
+
+    function cleanJson(text) {
+      return text
+        .replace(/^```json\s*/i, "")
+        .replace(/^```\s*/i, "")
+        .replace(/```$/i, "")
+        .trim();
+    }
+
+    function extractLocalData(text) {
+      const normalized = text.trim();
+      const titleMatch = normalized.match(/(?:标题|主题)[:：]\s*([^\n。；]+)/);
+      const title = titleMatch?.[1]?.trim() || inferTitle(normalized);
+      const segments = splitSourceText(normalized);
+
+      return {
+        title,
+        summary: "",
+        items: segments.map((sentence, index) => {
+          const subtitle = (sentence.match(/(18|19|20)\d{2}年?/)?.[0])
+            || (sentence.match(/第[一二三四五六七八九十\d]+[步章节阶段]/)?.[0])
+            || (sentence.match(/Step\s*\d+/i)?.[0])
+            || "";
+          return {
+            id: `local-${index + 1}`,
+            subtitle,
+            title: sentence,
+            description: "",
+            category: "",
+            value: 48 + ((index * 17) % 46)
+          };
+        })
+      };
+    }
+
+    function splitSourceText(text) {
+      const paragraphs = text
+        .split(/\n+/)
+        .map(item => item.trim())
+        .filter(Boolean);
+      const base = paragraphs.length > 1 ? paragraphs : text
+        .split(/(?<=[。！？；;.!?])\s*/)
+        .map(item => item.trim())
+        .filter(Boolean);
+      return base.length ? base : [text];
+    }
+
+    function inferTitle(text) {
+      const first = splitSourceText(text)[0] || text;
+      return first;
+    }
+
+    function inferCategory(text) {
+      if (/创立|启动|开始|成立|起步/.test(text)) return "起点";
+      if (/扩张|增长|扩大|更多|国际/.test(text)) return "扩张";
+      if (/技术|创新|升级|领先/.test(text)) return "升级";
+      if (/合作|关系|联盟/.test(text)) return "合作";
+      if (/慈善|社会|公益|回馈/.test(text)) return "影响";
+      return "节点";
+    }
+
+    function normalizeData(data) {
+      const rawItems = Array.isArray(data?.items) ? data.items : [];
+      const items = rawItems
+        .filter(item => item && (item.title || item.description || item.subtitle))
+        .map((item, index) => ({
+          id: item.id || `item-${index + 1}`,
+          subtitle: item.subtitle || "",
+          title: item.title || item.description || "",
+          description: item.description || "",
+          category: item.category || "",
+          value: Math.max(1, Math.min(100, Number(item.value) || (55 + ((index * 11) % 38)))),
+          color: COLORS[index % COLORS.length]
+        }));
+
+      return {
+        title: data?.title || inferTitle(state.inputText),
+        summary: data?.summary || "",
+        items: items.length ? items : extractLocalData(state.inputText).items
+      };
+    }
+
+    function dataPreservesSource(data, source) {
+      const compactSource = normalizeForSourceCheck(source);
+      const textFields = [
+        data.title,
+        data.summary,
+        ...(data.items || []).flatMap(item => [item.subtitle, item.title, item.description, item.category])
+      ].filter(Boolean);
+      return textFields.every(value => compactSource.includes(normalizeForSourceCheck(value)));
+    }
+
+    function normalizeForSourceCheck(value) {
+      return String(value || "").replace(/\s+/g, "");
+    }
+
+    function updateReviewData(field, value) {
+      state.extractedData = { ...state.extractedData, [field]: value };
+    }
+
+    function updateReviewItem(index, field, value) {
+      const items = [...state.extractedData.items];
+      items[index] = {
+        ...items[index],
+        [field]: field === "value" ? Math.max(1, Math.min(100, Number(value) || 1)) : value
+      };
+      state.extractedData = { ...state.extractedData, items };
+    }
+
+    function addReviewItem() {
+      const next = state.extractedData.items.length + 1;
+      state.extractedData.items.push({
+        id: `item-${Date.now()}`,
+        subtitle: `STEP ${next}`,
+        title: "新节点",
+        description: "输入节点说明",
+        category: "节点",
+        value: 50,
+        color: COLORS[next % COLORS.length]
+      });
+      renderApp();
+    }
+
+    function removeReviewItem(index) {
+      state.extractedData.items.splice(index, 1);
+      renderApp();
+    }
+
+    function goReview() {
+      state.workflowStep = "review";
+      state.selectedElementId = null;
+      renderApp();
+    }
+
+    function proceedToCanvas() {
+      state.extractedData = normalizeData(state.extractedData);
+      generateLayout(state.extractedData, state.selectedTemplate);
+      state.workflowStep = "canvas";
+      state.selectedElementId = null;
+      renderApp();
+    }
+
+    function renderableItems(data, max) {
+      return data.items || [];
+    }
+
+    function baseTitle(data, options = {}) {
+      return {
+        id: "main-title",
+        type: "title",
+        text: data.title || "",
+        x: options.x ?? 58,
+        y: options.y ?? 46,
+        width: options.width ?? 700,
+        color: options.color ?? "#111827",
+        fontSize: options.fontSize ?? 44,
+        textAlign: options.textAlign ?? "left",
+        index: -1
+      };
+    }
+
+    function generateLayout(data, template) {
+      const elements = [];
+      const items = renderableItems(data, template === "radial" ? 16 : 12);
+
+      if (template === "atlantic") {
+        elements.push(baseTitle(data, { x: 92, y: 42, width: 720, color: "#2730a3", fontSize: 42 }));
+        let yCursor = 168;
+        items.forEach((item, index) => {
+          const left = index % 2 === 0;
+          const height = estimateElementHeight(item, 310, "atlantic");
+          elements.push({
+            ...item,
+            id: item.id || `item-${index}`,
+            type: "card",
+            styleMode: left ? "atlantic-outline" : "atlantic-solid",
+            index,
+            x: left ? 90 : 500,
+            y: yCursor,
+            width: 310,
+            height,
+            color: left ? "#2730a3" : item.color || COLORS[index % COLORS.length]
+          });
+          yCursor += height + 58;
+        });
+      }
+
+      if (template === "chronicle") {
+        elements.push(baseTitle(data, { x: 36, y: 28, width: 330, color: "#18338a", fontSize: 38 }));
+        let yCursor = 160;
+        items.forEach((item, index) => {
+          const left = index % 2 === 0;
+          const height = estimateElementHeight(item, 300, "chronicle");
+          elements.push({
+            ...item,
+            id: item.id || `item-${index}`,
+            type: "card",
+            styleMode: left ? "chronicle-left" : "chronicle-right",
+            index,
+            x: left ? 36 : 558,
+            y: yCursor,
+            width: 300,
+            height,
+            color: "#0756b5"
+          });
+          yCursor += height + 54;
+        });
+      }
+
+      if (template === "layers") {
+        elements.push(baseTitle(data, { x: 58, y: 48, width: 520, color: "#f8fafc", fontSize: 36 }));
+        let yCursor = 198;
+        items.forEach((item, index) => {
+          const left = index % 2 === 0;
+          const height = estimateElementHeight(item, 260, "layers");
+          const layerY = yCursor + height / 2;
+          elements.push({
+            ...item,
+            id: item.id || `item-${index}`,
+            type: "card",
+            styleMode: left ? "layer-left" : "layer-right",
+            index,
+            x: left ? 58 : 626,
+            y: yCursor,
+            width: 260,
+            height,
+            color: item.color || COLORS[index % COLORS.length],
+            anchorX: 450 + (left ? -110 : 110),
+            anchorY: layerY
+          });
+          yCursor += height + 44;
+        });
+      }
+
+      if (template === "research") {
+        elements.push(baseTitle(data, { x: 52, y: 34, width: 330, color: "#2b7787", fontSize: 36 }));
+        const years = items.map(item => Number(String(item.subtitle).match(/\d{4}/)?.[0])).filter(Boolean);
+        const minYear = years.length ? Math.min(...years) : 0;
+        const maxYear = years.length ? Math.max(...years) : items.length - 1;
+        let yCursor = 218;
+        items.forEach((item, index) => {
+          const year = Number(String(item.subtitle).match(/\d{4}/)?.[0]);
+          const ratio = years.length && maxYear !== minYear ? (year - minYear) / (maxYear - minYear) : index / Math.max(1, items.length - 1);
+          const nodeX = 92 + ratio * 706;
+          const height = estimateElementHeight(item, 260, "research");
+          const nodeY = yCursor + height / 2;
+          elements.push({
+            ...item,
+            id: item.id || `item-${index}`,
+            type: "card",
+            styleMode: "research-node",
+            index,
+            x: Math.max(40, Math.min(650, nodeX - 94)),
+            y: yCursor,
+            width: 260,
+            height,
+            color: item.color || COLORS[index % COLORS.length],
+            nodeX,
+            nodeY
+          });
+          yCursor += height + 34;
+        });
+      }
+
+      if (template === "radial") {
+        elements.push(baseTitle(data, { x: 168, y: 44, width: 560, color: "#46546b", fontSize: 48, textAlign: "center" }));
+        const centerX = 450;
+        const centerY = 570;
+        const radius = 322;
+        items.forEach((item, index) => {
+          const angle = -Math.PI / 2 + (index / Math.max(1, items.length)) * Math.PI * 2;
+          const labelRadius = radius + 18;
+          const x = centerX + Math.cos(angle) * labelRadius;
+          const y = centerY + Math.sin(angle) * labelRadius;
+          elements.push({
+            ...item,
+            id: item.id || `item-${index}`,
+            type: "card",
+            styleMode: "radial-label",
+            index,
+            x: Math.max(40, x < centerX ? x - 220 : x),
+            y: y - 48,
+            width: 220,
+            height: estimateElementHeight(item, 220, "radial"),
+            color: item.color || COLORS[index % COLORS.length],
+            angle,
+            nodeX: centerX + Math.cos(angle) * radius,
+            nodeY: centerY + Math.sin(angle) * radius
+          });
+        });
+      }
+
+      state.elements = elements;
+    }
+
+    function estimateElementHeight(item, width, mode) {
+      const text = [item.subtitle, item.title, item.description].filter(Boolean).join(" ");
+      const length = Array.from(text).length;
+      const charsPerLine = Math.max(8, Math.floor(width / 8));
+      const lines = Math.max(1, Math.ceil(length / charsPerLine));
+      const base = {
+        atlantic: 132,
+        chronicle: 94,
+        layers: 86,
+        research: 54,
+        radial: 62
+      }[mode] || 80;
+      const lineStep = {
+        atlantic: 18,
+        chronicle: 17,
+        layers: 16,
+        research: 16,
+        radial: 14
+      }[mode] || 16;
+      return Math.max(base, base + Math.max(0, lines - 3) * lineStep);
+    }
+
+    function getCanvasBounds() {
+      const templateMins = {
+        atlantic: { width: 1180, height: 1180 },
+        chronicle: { width: 1180, height: 1180 },
+        layers: { width: 1180, height: Math.max(1120, 330 + state.elements.filter(e => e.type === "card").length * 92) },
+        research: { width: 1180, height: Math.max(1180, 380 + state.elements.filter(e => e.type === "card").length * 72) },
+        radial: { width: 1180, height: 1220 }
+      };
+      const min = templateMins[state.selectedTemplate] || templateMins.atlantic;
+      const right = state.elements.map(item => item.x + (item.width || 160) + 180);
+      const bottom = state.elements.map(item => item.y + (item.height || 120) + 180);
+      return {
+        width: Math.max(min.width, ...right),
+        height: Math.max(min.height, ...bottom)
+      };
+    }
+
+    function renderBackground(height, width = 1180) {
+      const cards = state.elements.filter(item => item.type === "card").sort((a, b) => a.index - b.index);
+      if (state.selectedTemplate === "atlantic") return renderAtlanticBackground(cards, height, width);
+      if (state.selectedTemplate === "chronicle") return renderChronicleBackground(cards, height, width);
+      if (state.selectedTemplate === "layers") return renderLayersBackground(cards, height, width);
+      if (state.selectedTemplate === "research") return renderResearchBackground(cards, height, width);
+      if (state.selectedTemplate === "radial") return renderRadialBackground(cards);
+      return "";
+    }
+
+    function renderAtlanticBackground(cards, height, width = 1180) {
+      const segments = cards.slice(0, -1).map((card, index) => {
+        const next = cards[index + 1];
+        const startX = card.x + card.width;
+        const startY = card.y + card.height / 2;
+        const endX = next.x;
+        const endY = next.y + next.height / 2;
+        const midX = card.x < next.x ? 450 : 450;
+        return `<path d="M${startX} ${startY} H${midX} V${endY} H${endX}" fill="none" stroke="#2730a3" stroke-width="2" opacity=".72"/>`;
+      }).join("");
+      const dots = cards.map(card => {
+        const cx = card.x < 450 ? card.x + card.width : card.x;
+        const cy = card.y + card.height / 2;
+        return `<circle cx="${cx}" cy="${cy}" r="5" fill="#2730a3"/><circle cx="${cx}" cy="${cy}" r="13" fill="none" stroke="#2730a3" opacity=".22"/>`;
+      }).join("");
+
+      return `
+        <svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" aria-hidden="true">
+          <rect x="14" y="0" width="10" height="${height}" fill="#2434d8"/>
+          <rect x="${width - 24}" y="0" width="10" height="${height}" fill="#2434d8"/>
+          <path d="M450 132 V${height - 68}" stroke="#2730a3" stroke-width="1.5" opacity=".26" stroke-dasharray="9 8"/>
+          ${segments}${dots}
+        </svg>
+      `;
+    }
+
+    function renderChronicleBackground(cards, height, width = 1180) {
+      const years = cards.map(card => {
+        const text = String(card.subtitle || "").replace(/\D/g, "") || card.subtitle || "";
+        const y = card.y - 6;
+        const yearText = escapeHtml(text).slice(0, 4);
+        return `
+          <text x="450" y="${y + 44}" text-anchor="middle" fill="#fff" font-size="50" font-weight="900">${yearText.slice(0, 2)}</text>
+          <text x="450" y="${y + 94}" text-anchor="middle" fill="#fff" font-size="50" font-weight="900">${yearText.slice(2)}</text>
+        `;
+      }).join("");
+      const connectors = cards.map(card => {
+        const y = card.y + 42;
+        const x1 = card.x < 450 ? card.x + card.width + 8 : 530;
+        const x2 = card.x < 450 ? 370 : card.x - 8;
+        return `<path d="M${x1} ${y} H${x2}" stroke="#0756b5" stroke-width="2" opacity=".75"/>`;
+      }).join("");
+
+      return `
+        <svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" aria-hidden="true">
+          <rect x="378" y="0" width="144" height="${height}" fill="#0756b5"/>
+          <rect x="378" y="0" width="8" height="${height}" fill="#03449b" opacity=".85"/>
+          <rect x="514" y="0" width="8" height="${height}" fill="#03449b" opacity=".85"/>
+          <g opacity=".18">
+            <circle cx="110" cy="310" r="46" fill="#0756b5"/>
+            <circle cx="770" cy="520" r="34" fill="#0756b5"/>
+            <circle cx="112" cy="${height - 240}" r="58" fill="#0756b5"/>
+          </g>
+          ${connectors}
+          ${years}
+        </svg>
+      `;
+    }
+
+    function renderLayersBackground(cards, height, width = 1180) {
+      const center = 450;
+      const layers = cards.map((card, index) => {
+        const y = card.anchorY || (250 + index * 86);
+        const color = card.color || COLORS[index % COLORS.length];
+        const opacity = 0.78 - index * 0.045;
+        return `
+          <path d="M${center - 160} ${y} C${center - 104} ${y - 22}, ${center + 104} ${y - 22}, ${center + 160} ${y} C${center + 92} ${y + 26}, ${center - 92} ${y + 26}, ${center - 160} ${y}Z"
+            fill="${color}" opacity="${opacity}" stroke="rgba(255,255,255,.72)" stroke-width="1"/>
+          <path d="M${center - 142} ${y + 4} C${center - 82} ${y - 10}, ${center + 80} ${y - 10}, ${center + 142} ${y + 4}" fill="none" stroke="rgba(255,255,255,.25)" stroke-width="1"/>
+        `;
+      }).join("");
+
+      const leaders = cards.map(card => {
+        const tx = card.x < center ? card.x + card.width : card.x;
+        const ty = card.y + 16;
+        return `<path d="M${card.anchorX} ${card.anchorY} H${card.anchorX + (card.x < center ? -34 : 34)} L${tx} ${ty}" fill="none" stroke="rgba(255,255,255,.72)" stroke-width="1"/>`;
+      }).join("");
+
+      return `
+        <svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" aria-hidden="true">
+          <line x1="58" y1="130" x2="842" y2="130" stroke="rgba(255,255,255,.82)" stroke-width="1"/>
+          <text x="770" y="82" fill="#f8fafc" font-size="24" font-weight="300">科学</text>
+          <text x="770" y="118" fill="#f8fafc" font-size="24" font-weight="300">结构</text>
+          <g opacity=".45">
+            <circle cx="450" cy="560" r="290" fill="none" stroke="rgba(148,163,184,.18)"/>
+            <circle cx="450" cy="560" r="220" fill="none" stroke="rgba(148,163,184,.15)"/>
+          </g>
+          <g>${layers}</g>
+          <g>${leaders}</g>
+          <text x="450" y="${height - 86}" text-anchor="middle" fill="#f8fafc" font-size="42" letter-spacing="8">QUANTUM</text>
+          <text x="450" y="${height - 54}" text-anchor="middle" fill="#94a3b8" font-size="14" letter-spacing="6">VISUAL SYSTEM</text>
+        </svg>
+      `;
+    }
+
+    function renderResearchBackground(cards, height, width = 1180) {
+      const rows = cards.map(card => `
+        <line x1="70" y1="${card.nodeY}" x2="830" y2="${card.nodeY}" stroke="#9ca3af" stroke-width="1" stroke-dasharray="2 5" opacity=".55"/>
+        <circle cx="${card.nodeX}" cy="${card.nodeY}" r="${Math.max(8, Math.min(27, card.value / 3.6))}" fill="${card.color}" opacity=".65" stroke="#111827" stroke-width="1"/>
+      `).join("");
+      const axisLabels = cards.filter(card => /\d{4}/.test(String(card.subtitle))).map(card => `
+        <text x="${card.nodeX}" y="${height - 74}" text-anchor="middle" fill="#374151" font-size="11">${escapeHtml(card.subtitle)}</text>
+      `).join("");
+
+      return `
+        <svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" aria-hidden="true">
+          <rect x="92" y="196" width="96" height="${height - 300}" fill="#94c7c1" opacity=".28"/>
+          <rect x="300" y="196" width="126" height="${height - 300}" fill="#94c7c1" opacity=".2"/>
+          <rect x="520" y="196" width="174" height="${height - 300}" fill="#94c7c1" opacity=".25"/>
+          <text x="52" y="82" fill="#2b7787" font-size="12" font-weight="800">HOW MANY ANGLES?</text>
+          <line x1="52" y1="100" x2="280" y2="100" stroke="#2b7787" stroke-width="3"/>
+          <text x="52" y="126" fill="#2b7787" font-size="22" font-weight="900">DATA MAP</text>
+          ${rows}
+          <line x1="70" y1="${height - 96}" x2="830" y2="${height - 96}" stroke="#111827" stroke-width="2" stroke-dasharray="1 7"/>
+          ${axisLabels}
+          <line x1="620" y1="${height - 46}" x2="846" y2="${height - 46}" stroke="#2b7787" stroke-width="3"/>
+          <text x="846" y="${height - 58}" text-anchor="end" fill="#2b7787" font-size="11" font-weight="800">generated / workshop</text>
+        </svg>
+      `;
+    }
+
+    function renderRadialBackground(cards) {
+      const centerX = 450;
+      const centerY = 570;
+      const rings = [84, 124, 166, 208, 250, 292, 322].map(radius =>
+        `<circle cx="${centerX}" cy="${centerY}" r="${radius}" fill="none" stroke="#9ca3af" stroke-width="1" opacity=".32"/>`
+      ).join("");
+
+      const spokes = cards.map(card => `
+        <line x1="${centerX}" y1="${centerY}" x2="${card.nodeX}" y2="${card.nodeY}" stroke="#a8b0be" stroke-width="1" opacity=".35"/>
+        <circle cx="${card.nodeX}" cy="${card.nodeY}" r="${Math.max(5, Math.min(18, card.value / 6))}" fill="none" stroke="${card.color}" stroke-width="2"/>
+      `).join("");
+
+      const bars = cards.map(card => {
+        const angle = card.angle + Math.PI / 2;
+        const height = 18 + card.value * 0.65;
+        const x = centerX + Math.cos(card.angle) * 112;
+        const y = centerY + Math.sin(card.angle) * 112;
+        return `<rect x="${x - 3}" y="${y - height}" width="6" height="${height}" fill="${card.color}" transform="rotate(${angle * 180 / Math.PI} ${x} ${y})" opacity=".82"/>`;
+      }).join("");
+
+      const dots = cards.map((card, index) => {
+        const radius = 146 + (index % 4) * 34;
+        const x = centerX + Math.cos(card.angle) * radius;
+        const y = centerY + Math.sin(card.angle) * radius;
+        return `<circle cx="${x}" cy="${y}" r="${4 + (card.value % 18) / 4}" fill="${card.color}" opacity=".55"/>`;
+      }).join("");
+
+      return `
+        <svg width="900" height="1220" viewBox="0 0 900 1220" aria-hidden="true">
+          <text x="450" y="152" text-anchor="middle" fill="#69728e" font-size="13" font-weight="800">a data exploration from structured text</text>
+          <g>${rings}</g>
+          <g>${spokes}</g>
+          <g>${bars}</g>
+          <g>${dots}</g>
+          <circle cx="${centerX}" cy="${centerY}" r="70" fill="none" stroke="#69728e" stroke-width="2" stroke-dasharray="2 7"/>
+          <circle cx="${centerX}" cy="${centerY}" r="20" fill="#69728e" opacity=".2"/>
+          <g transform="translate(92 960)">
+            <text x="0" y="0" fill="#243044" font-size="16" font-weight="900">How to read this data visualization</text>
+            <line x1="0" y1="18" x2="270" y2="18" stroke="#69728e"/>
+            <circle cx="16" cy="54" r="14" fill="none" stroke="#69728e"/>
+            <text x="42" y="50" fill="#64748b" font-size="11">圆环表示结构层级，节点大小表示强度。</text>
+            <rect x="2" y="86" width="56" height="8" fill="#2434d8"/>
+            <rect x="2" y="104" width="38" height="8" fill="#df705c"/>
+            <rect x="2" y="122" width="70" height="8" fill="#92c8bd"/>
+            <text x="92" y="96" fill="#64748b" font-size="11">内圈柱条用于比较每个节点的重要性。</text>
+            <text x="620" y="222" fill="#64748b" font-size="11">Created by</text>
+            <text x="620" y="242" fill="#243044" font-size="14" font-weight="900">QuantumViz</text>
+          </g>
+        </svg>
+      `;
+    }
+
+    function renderElement(item) {
+      const isSelected = state.selectedElementId === item.id;
+      const selected = isSelected ? "selected" : "";
+      const handles = isSelected ? renderResizeHandles() : "";
+      const radius = Number(item.shapeRadius ?? getDefaultShapeRadius(item));
+      const base = `left:${item.x}px;top:${item.y}px;width:${item.width}px;${item.height ? `height:${item.height}px;` : ""}--card-color:${item.color || "#2434d8"};--shape-radius:${radius}px;`;
+
+      if (item.type === "title") {
+        return `
+          <div class="canvas-element chart-title ${selected}" data-id="${item.id}" style="${base}color:${item.color};font-size:${item.fontSize}px;text-align:${item.textAlign || "left"}">
+            ${escapeHtml(item.text)}
+            ${handles}
+          </div>
+        `;
+      }
+
+      if (item.styleMode === "atlantic-solid" || item.styleMode === "atlantic-outline") {
+        const solid = item.styleMode === "atlantic-solid";
+        return `
+          <div class="canvas-element atlantic-card ${solid ? "solid" : "outline"} ${selected}" data-id="${item.id}" style="${base}">
+            <div class="meta-row">
+              <div class="year">${escapeHtml(item.subtitle)}</div>
+            <div class="badge">${escapeHtml(item.subtitle || "")}</div>
+            </div>
+            <div class="rule"></div>
+            <div class="title">${escapeHtml(item.title)}</div>
+            <div class="desc">${escapeHtml(item.description)}</div>
+            ${handles}
+          </div>
+        `;
+      }
+
+      if (item.styleMode === "chronicle-left" || item.styleMode === "chronicle-right") {
+        const side = item.styleMode === "chronicle-left" ? "left" : "right";
+        return `
+          <div class="canvas-element chronicle-block ${side} ${selected}" data-id="${item.id}" style="${base}">
+            <div class="chronicle-thumb"></div>
+            <div class="chapter">${escapeHtml(item.category || "")}</div>
+            <div class="title">${escapeHtml(item.title)}</div>
+            <div class="desc">${escapeHtml(item.description)}</div>
+            ${handles}
+          </div>
+        `;
+      }
+
+      if (item.styleMode === "layer-left" || item.styleMode === "layer-right") {
+        return `
+          <div class="canvas-element layer-callout ${selected}" data-id="${item.id}" style="${base}">
+            <div class="kicker">${escapeHtml([item.subtitle, item.category].filter(Boolean).join(" · "))}</div>
+            <div class="title">${escapeHtml(item.title)}</div>
+            <div class="desc">${escapeHtml(item.description)}</div>
+            ${handles}
+          </div>
+        `;
+      }
+
+      if (item.styleMode === "research-node") {
+        const dotSize = Math.max(10, Math.min(30, item.value / 3.4));
+        return `
+          <div class="canvas-element research-node ${selected}" data-id="${item.id}" style="${base}--dot-size:${dotSize}px">
+            <div class="research-dot"></div>
+            <div>
+              <div class="title">${escapeHtml(item.title)}</div>
+              <div class="meta">${escapeHtml([item.subtitle, item.category].filter(Boolean).join(" · "))}</div>
+            </div>
+            ${handles}
+          </div>
+        `;
+      }
+
+      if (item.styleMode === "radial-label") {
+        return `
+          <div class="canvas-element radial-label ${selected}" data-id="${item.id}" style="${base}">
+            <div class="subtitle">${escapeHtml(item.subtitle)}</div>
+            <div class="title">${escapeHtml(item.title)}</div>
+            <div class="desc">${escapeHtml(item.description)}</div>
+            ${handles}
+          </div>
+        `;
+      }
+
+      return "";
+    }
+
+    function renderResizeHandles() {
+      return ["nw", "n", "ne", "e", "se", "s", "sw", "w"]
+        .map(handle => `<span class="resize-handle" data-resize="${handle}" title="拖动改变大小"></span>`)
+        .join("");
+    }
+
+    function getDefaultShapeRadius(item) {
+      if (item.styleMode?.startsWith("atlantic")) return 8;
+      if (item.styleMode?.startsWith("layer")) return 4;
+      return 0;
+    }
+
+    function onCanvasPointerDown(event) {
+      const handle = event.target.closest(".resize-handle");
+      const target = event.target.closest(".canvas-element");
+      if (!target) {
+        state.selectedElementId = null;
+        state.dragging = null;
+        state.resizing = null;
+        renderCanvasStage();
+        renderInspector();
+        return;
+      }
+
+      const item = state.elements.find(element => element.id === target.dataset.id);
+      if (!item) return;
+
+      const rect = target.getBoundingClientRect();
+      state.selectedElementId = item.id;
+      state.dragging = null;
+      state.resizing = null;
+
+      if (handle) {
+        event.stopPropagation();
+        state.resizing = {
+          id: item.id,
+          handle: handle.dataset.resize,
+          startClientX: event.clientX,
+          startClientY: event.clientY,
+          startX: item.x,
+          startY: item.y,
+          startWidth: item.width || rect.width,
+          startHeight: item.height || rect.height || getMinElementSize(item).height
+        };
+        target.setPointerCapture?.(event.pointerId);
+        renderCanvasStage();
+        renderInspector();
+        return;
+      }
+
+      state.dragging = {
+        id: item.id,
+        offsetX: event.clientX - rect.left,
+        offsetY: event.clientY - rect.top
+      };
+      target.setPointerCapture?.(event.pointerId);
+      renderCanvasStage();
+      renderInspector();
+    }
+
+    function resizeSelectedElement(event) {
+      const resize = state.resizing;
+      if (!resize) return;
+      const item = state.elements.find(element => element.id === resize.id);
+      if (!item) return;
+
+      const min = getMinElementSize(item);
+      const dx = event.clientX - resize.startClientX;
+      const dy = event.clientY - resize.startClientY;
+      let nextX = resize.startX;
+      let nextY = resize.startY;
+      let nextWidth = resize.startWidth;
+      let nextHeight = resize.startHeight;
+
+      if (resize.handle.includes("e")) nextWidth = resize.startWidth + dx;
+      if (resize.handle.includes("s")) nextHeight = resize.startHeight + dy;
+      if (resize.handle.includes("w")) {
+        nextWidth = resize.startWidth - dx;
+        nextX = resize.startX + dx;
+      }
+      if (resize.handle.includes("n")) {
+        nextHeight = resize.startHeight - dy;
+        nextY = resize.startY + dy;
+      }
+
+      if (nextWidth < min.width) {
+        if (resize.handle.includes("w")) nextX = resize.startX + resize.startWidth - min.width;
+        nextWidth = min.width;
+      }
+      if (nextHeight < min.height) {
+        if (resize.handle.includes("n")) nextY = resize.startY + resize.startHeight - min.height;
+        nextHeight = min.height;
+      }
+
+      if (nextX < 0) {
+        nextWidth += nextX;
+        nextX = 0;
+      }
+      if (nextY < 0) {
+        nextHeight += nextY;
+        nextY = 0;
+      }
+
+      item.x = Math.max(0, nextX);
+      item.y = Math.max(0, nextY);
+      item.width = Math.max(min.width, nextWidth);
+      item.height = Math.max(min.height, nextHeight);
+    }
+
+    function getMinElementSize(item) {
+      if (item.type === "title") return { width: 140, height: 42 };
+      if (item.styleMode === "research-node") return { width: 150, height: 50 };
+      if (item.styleMode === "radial-label") return { width: 120, height: 48 };
+      if (item.styleMode?.startsWith("layer")) return { width: 160, height: 78 };
+      if (item.styleMode?.startsWith("chronicle")) return { width: 180, height: 82 };
+      return { width: 190, height: 110 };
+    }
+
+    function onPointerMove(event) {
+      if ((!state.dragging && !state.resizing) || state.workflowStep !== "canvas") return;
+      const canvas = document.getElementById("canvas");
+      if (!canvas) return;
+      const rect = canvas.getBoundingClientRect();
+
+      if (state.resizing) {
+        resizeSelectedElement(event);
+        renderCanvasStage();
+        renderInspector();
+        return;
+      }
+
+      const item = state.elements.find(element => element.id === state.dragging.id);
+      if (!item) return;
+      item.x = Math.max(0, event.clientX - rect.left - state.dragging.offsetX);
+      item.y = Math.max(0, event.clientY - rect.top - state.dragging.offsetY);
+      renderCanvasStage();
+    }
+
+    function onPointerUp() {
+      state.dragging = null;
+      state.resizing = null;
+    }
+
+    function updateSelectedElement(field, value) {
+      state.elements = state.elements.map(item => {
+        if (item.id !== state.selectedElementId) return item;
+        const next = { ...item, [field]: value };
+        if (field === "width" || field === "height") {
+          const min = getMinElementSize(item);
+          next.width = Math.max(min.width, Number(next.width) || min.width);
+          next.height = Math.max(min.height, Number(next.height) || min.height);
+        }
+        if (field === "shapeRadius") {
+          next.shapeRadius = Math.max(0, Math.min(80, Number(value) || 0));
+        }
+        return next;
+      });
+      renderCanvasStage();
+      renderInspector();
+    }
+
+    async function exportPng() {
+      try {
+        const exportData = prepareExportSvg();
+        const pngBlob = await svgToPngBlob(exportData);
+        downloadBlob(pngBlob, "quantum-viz-chart.png");
+      } catch (error) {
+        console.error(error);
+        setMessage("PNG 导出失败，已自动改用 SVG 导出。", "error");
+        exportSvg();
+      }
+    }
+
+    function exportSvg() {
+      try {
+        const { svgText } = prepareExportSvg();
+        downloadBlob(new Blob([svgText], { type: "image/svg+xml;charset=utf-8" }), "quantum-viz-chart.svg");
+      } catch (error) {
+        console.error(error);
+        setMessage("SVG 导出失败，请先生成图表后再试。", "error");
+      }
+    }
+
+    async function exportPdf() {
+      try {
+        const exportData = prepareExportSvg();
+        const raster = await svgToRasterDataUrl(exportData, 1.5, "image/jpeg", 0.92);
+        const pdfBlob = buildImagePdf(raster.dataUrl, exportData.width, exportData.height, raster.pixelWidth, raster.pixelHeight);
+        downloadBlob(pdfBlob, "quantum-viz-chart.pdf");
+      } catch (error) {
+        console.error(error);
+        setMessage("PDF 导出失败，请先导出 SVG。", "error");
+      }
+    }
+
+    function prepareExportSvg() {
+      state.selectedElementId = null;
+      state.dragging = null;
+      state.resizing = null;
+      renderCanvasStage();
+      renderInspector();
+
+      const bounds = getCanvasBounds();
+      const width = Math.ceil(bounds.width);
+      const height = Math.ceil(bounds.height);
+      const background = renderBackground(height, width);
+      const elements = state.elements.map(renderElementAsSvg).join("\n");
+      const svgText = `<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">
+  ${background}
+  ${elements}
+</svg>`;
+
+      return { svgText, width, height };
+    }
+
+    function renderElementAsSvg(item) {
+      if (item.type === "title") {
+        return svgTextBlock({
+          text: item.text,
+          x: item.x,
+          y: item.y,
+          width: item.width,
+          fontSize: item.fontSize || 42,
+          fill: item.color || "#111827",
+          weight: 900,
+          align: item.textAlign || "left",
+          lineHeight: 1.14
+        });
+      }
+
+      if (item.styleMode === "atlantic-solid" || item.styleMode === "atlantic-outline") {
+        const solid = item.styleMode === "atlantic-solid";
+        const radius = Number(item.shapeRadius ?? getDefaultShapeRadius(item));
+        const fill = solid ? item.color : "rgba(255,255,255,0.78)";
+        const stroke = solid ? item.color : item.color;
+        const textFill = solid ? "#ffffff" : "#172554";
+        return `
+<g>
+  <rect x="${item.x}" y="${item.y}" width="${item.width}" height="${item.height}" rx="${radius}" fill="${fill}" stroke="${stroke}" stroke-width="${solid ? 0 : 2}"/>
+  ${svgTextBlock({ text: item.subtitle, x: item.x + 20, y: item.y + 22, width: item.width - 78, fontSize: 40, fill: textFill, family: "Georgia, serif", weight: 400, lineHeight: 1 })}
+  <circle cx="${item.x + item.width - 38}" cy="${item.y + 37}" r="20" fill="none" stroke="${textFill}" stroke-width="2"/>
+  <text x="${item.x + item.width - 38}" y="${item.y + 42}" text-anchor="middle" fill="${textFill}" font-size="12" font-weight="900">${escapeXml(item.subtitle || "")}</text>
+  <rect x="${item.x + 20}" y="${item.y + 76}" width="62" height="3" fill="${textFill}" opacity="0.65"/>
+  ${svgTextBlock({ text: item.title, x: item.x + 20, y: item.y + 92, width: item.width - 40, fontSize: 19, fill: textFill, weight: 900, lineHeight: 1.18 })}
+  ${svgTextBlock({ text: item.description, x: item.x + 20, y: item.y + 124, width: item.width - 40, fontSize: 13, fill: textFill, weight: 500, lineHeight: 1.5, opacity: 0.88 })}
+</g>`;
+      }
+
+      if (item.styleMode === "chronicle-left" || item.styleMode === "chronicle-right") {
+        const rightAlign = item.styleMode === "chronicle-left";
+        const anchor = rightAlign ? "end" : "start";
+        const x = rightAlign ? item.x + item.width : item.x;
+        return `
+<g>
+  <rect x="${rightAlign ? item.x + item.width - 86 : item.x - 34}" y="${item.y + item.height - 44}" width="120" height="58" fill="rgba(255,255,255,0.38)" stroke="rgba(17,24,39,0.18)"/>
+  <text x="${x}" y="${item.y + 12}" text-anchor="${anchor}" fill="${item.color}" font-size="12" font-weight="900">${escapeXml(item.category || "")}</text>
+  ${svgTextBlock({ text: item.title, x: rightAlign ? item.x : x, y: item.y + 23, width: item.width, fontSize: 23, fill: "#111827", weight: 950, align: rightAlign ? "right" : "left", lineHeight: 1.08 })}
+  ${svgTextBlock({ text: item.description, x: rightAlign ? item.x : x, y: item.y + 58, width: item.width, fontSize: 12, fill: "#111827", weight: 650, align: rightAlign ? "right" : "left", lineHeight: 1.45 })}
+</g>`;
+      }
+
+      if (item.styleMode === "layer-left" || item.styleMode === "layer-right") {
+        const radius = Number(item.shapeRadius ?? getDefaultShapeRadius(item));
+        return `
+<g>
+  <rect x="${item.x}" y="${item.y}" width="${item.width}" height="${item.height}" rx="${radius}" fill="rgba(3,3,3,0.55)" opacity="0.2"/>
+  <line x1="${item.x}" y1="${item.y}" x2="${item.x + item.width}" y2="${item.y}" stroke="rgba(255,255,255,0.82)"/>
+  <text x="${item.x + 14}" y="${item.y + 25}" fill="#cbd5e1" font-size="12" font-weight="800">${escapeXml([item.subtitle, item.category].filter(Boolean).join(" · "))}</text>
+  ${svgTextBlock({ text: item.title, x: item.x + 14, y: item.y + 35, width: item.width - 28, fontSize: 18, fill: "#f8fafc", weight: 900, lineHeight: 1.15 })}
+  ${svgTextBlock({ text: item.description, x: item.x + 14, y: item.y + 62, width: item.width - 28, fontSize: 12, fill: "#cbd5e1", weight: 500, lineHeight: 1.45 })}
+</g>`;
+      }
+
+      if (item.styleMode === "research-node") {
+        const dotSize = Math.max(10, Math.min(30, item.value / 3.4));
+        return `
+<g>
+  <circle cx="${item.x + dotSize / 2}" cy="${item.y + 14 + dotSize / 2}" r="${dotSize / 2}" fill="${item.color}" stroke="rgba(17,24,39,0.4)"/>
+  ${svgTextBlock({ text: item.title, x: item.x + 30, y: item.y + 9, width: item.width - 30, fontSize: 15, fill: "#1f2937", family: "Georgia, serif", weight: 700, lineHeight: 1.18 })}
+  <text x="${item.x + 30}" y="${item.y + 44}" fill="#617071" font-size="10">${escapeXml([item.subtitle, item.category].filter(Boolean).join(" · "))}</text>
+</g>`;
+      }
+
+      if (item.styleMode === "radial-label") {
+        return `
+<g>
+  <text x="${item.x}" y="${item.y + 12}" fill="#6b7280" font-size="10" font-weight="800">${escapeXml(item.subtitle)}</text>
+  ${svgTextBlock({ text: item.title, x: item.x, y: item.y + 18, width: item.width, fontSize: 12, fill: "#243044", weight: 900, lineHeight: 1.2 })}
+  ${svgTextBlock({ text: item.description, x: item.x, y: item.y + 38, width: item.width, fontSize: 10, fill: "#64748b", weight: 500, lineHeight: 1.25 })}
+</g>`;
+      }
+
+      return "";
+    }
+
+    function svgTextBlock({ text, x, y, width, fontSize, fill, weight = 500, family = "Inter, Microsoft YaHei, Arial, sans-serif", align = "left", lineHeight = 1.25, opacity = 1 }) {
+      const lines = wrapTextForSvg(String(text || ""), width, fontSize);
+      const anchor = align === "center" ? "middle" : align === "right" ? "end" : "start";
+      const textX = align === "center" ? x + width / 2 : align === "right" ? x + width : x;
+      return `<text x="${textX}" y="${y}" text-anchor="${anchor}" fill="${fill}" fill-opacity="${opacity}" font-family="${escapeXml(family)}" font-size="${fontSize}" font-weight="${weight}">${lines.map((line, index) => `<tspan x="${textX}" dy="${index === 0 ? fontSize : fontSize * lineHeight}">${escapeXml(line)}</tspan>`).join("")}</text>`;
+    }
+
+    function wrapTextForSvg(text, width, fontSize) {
+      const maxChars = Math.max(2, Math.floor(width / (fontSize * 0.58)));
+      const normalized = text.replace(/\s+/g, " ").trim();
+      const lines = [];
+      let current = "";
+      for (const char of normalized) {
+        const next = current + char;
+        if (next.length > maxChars && current) {
+          lines.push(current);
+          current = char.trimStart();
+        } else {
+          current = next;
+        }
+      }
+      if (current) lines.push(current);
+      return lines;
+    }
+
+    function getExportPaperColor() {
+      return state.selectedTemplate === "layers" ? "#030303" : "#ffffff";
+    }
+
+    async function svgToPngBlob({ svgText, width, height }, scaleOverride) {
+      const svgUrl = URL.createObjectURL(new Blob([svgText], { type: "image/svg+xml;charset=utf-8" }));
+      const image = await loadImage(svgUrl);
+      const scale = scaleOverride || Math.min(2, Math.max(1, 12000 / Math.max(width, height)));
+      const bitmap = document.createElement("canvas");
+      bitmap.width = Math.ceil(width * scale);
+      bitmap.height = Math.ceil(height * scale);
+      const context = bitmap.getContext("2d");
+      context.setTransform(scale, 0, 0, scale, 0, 0);
+      context.drawImage(image, 0, 0, width, height);
+      URL.revokeObjectURL(svgUrl);
+      return new Promise((resolve, reject) => {
+        bitmap.toBlob(blob => blob ? resolve(blob) : reject(new Error("PNG blob failed")), "image/png");
+      });
+    }
+
+    async function svgToRasterDataUrl({ svgText, width, height }, scale = 1, mimeType = "image/png", quality) {
+      const svgUrl = URL.createObjectURL(new Blob([svgText], { type: "image/svg+xml;charset=utf-8" }));
+      const image = await loadImage(svgUrl);
+      const bitmap = document.createElement("canvas");
+      bitmap.width = Math.ceil(width * scale);
+      bitmap.height = Math.ceil(height * scale);
+      const context = bitmap.getContext("2d");
+      context.fillStyle = getExportPaperColor();
+      context.fillRect(0, 0, bitmap.width, bitmap.height);
+      context.setTransform(scale, 0, 0, scale, 0, 0);
+      context.drawImage(image, 0, 0, width, height);
+      URL.revokeObjectURL(svgUrl);
+      return {
+        dataUrl: bitmap.toDataURL(mimeType, quality),
+        pixelWidth: bitmap.width,
+        pixelHeight: bitmap.height
+      };
+    }
+
+    function loadImage(url) {
+      return new Promise((resolve, reject) => {
+        const image = new Image();
+        image.onload = () => resolve(image);
+        image.onerror = reject;
+        image.src = url;
+      });
+    }
+
+    function buildImagePdf(dataUrl, width, height, pixelWidth, pixelHeight) {
+      const binary = atob(dataUrl.split(",")[1]);
+      const objects = [];
+      const pdfEscape = value => String(value).replace(/[\\()]/g, "\\$&");
+      const imageName = "Im1";
+      objects.push("<< /Type /Catalog /Pages 2 0 R >>");
+      objects.push("<< /Type /Pages /Kids [3 0 R] /Count 1 >>");
+      objects.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${width} ${height}] /Resources << /XObject << /${imageName} 4 0 R >> >> /Contents 5 0 R >>`);
+      objects.push(`<< /Type /XObject /Subtype /Image /Width ${pixelWidth} /Height ${pixelHeight} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${binary.length} >>\nstream\n${binary}\nendstream`);
+      const content = `q\n${width} 0 0 ${height} 0 0 cm\n/${imageName} Do\nQ`;
+      objects.push(`<< /Length ${content.length} >>\nstream\n${content}\nendstream`);
+      let pdf = "%PDF-1.4\n% QuantumViz\n";
+      const offsets = [0];
+      objects.forEach((object, index) => {
+        offsets.push(pdf.length);
+        pdf += `${index + 1} 0 obj\n${object}\nendobj\n`;
+      });
+      const xref = pdf.length;
+      pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
+      offsets.slice(1).forEach(offset => {
+        pdf += `${String(offset).padStart(10, "0")} 00000 n \n`;
+      });
+      pdf += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R /Title (${pdfEscape(state.extractedData?.title || "QuantumViz")}) >>\nstartxref\n${xref}\n%%EOF`;
+      return new Blob([stringToUint8Array(pdf)], { type: "application/pdf" });
+    }
+
+    function stringToUint8Array(value) {
+      const bytes = new Uint8Array(value.length);
+      for (let i = 0; i < value.length; i++) bytes[i] = value.charCodeAt(i) & 255;
+      return bytes;
+    }
+
+    function escapeXml(value) {
+      return String(value ?? "")
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&apos;");
+    }
+
+    function downloadBlob(blob, filename) {
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1200);
+    }
+
+    document.addEventListener("pointermove", onPointerMove);
+    document.addEventListener("pointerup", onPointerUp);
+    renderApp();
+  </script>
+</body>
+</html>
